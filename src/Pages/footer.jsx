@@ -1,4 +1,6 @@
 import { NavLink } from "react-router-dom";
+import marbleLogo from "../assets/images/marbles-logo.png";
+
 
 export default function Footer() {
   return (
@@ -8,7 +10,7 @@ export default function Footer() {
           <div className="footer-wrapper">
             <div className="footer-col footer-about">
               <img
-                src="\public\assets\images\marbles-logo.png"
+                src={marbleLogo}
                 alt="SLA Logo"
                 className="footer-logo"
               />
