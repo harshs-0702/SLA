@@ -4,7 +4,7 @@
 
 // import { useParams, useNavigate } from "react-router-dom";
 // import { useEffect, useState, useRef } from "react";
-// import { fetchProducts } from "../api/products";
+// import { fetchProductByKey } from "../api/products";
 // import { useDispatch, useSelector } from "react-redux";
 // import { addToCart, removeFromCart } from "../redux/cartSlice";
 // import { ShoppingCartOutlined, HeartOutlined, HeartFilled } from "@ant-design/icons";
@@ -208,14 +208,9 @@
 
 import { useParams, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { fetchProducts } from "../api/products";
+import { fetchProductByKey } from "../api/products";
 import { useDispatch, useSelector } from "react-redux";
 import { addToCart, removeFromCart } from "../redux/cartSlice";
-import {
-  ShoppingCartOutlined,
-  HeartOutlined,
-  HeartFilled,
-} from "@ant-design/icons";
 import "../Styles/ProductDetails.css";
 
 export default function ProductDetails() {
@@ -223,21 +218,48 @@ export default function ProductDetails() {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
-  const [product, setProduct] = useState(null);
-  const [imgLoaded, setImgLoaded] = useState(false);
-  const [isWishlisted, setIsWishlisted] = useState(false);
+  const [loadResult, setLoadResult] = useState({
+    id: null,
+    product: null,
+    error: null,
+  });
+  const [imgLoadedFor, setImgLoadedFor] = useState(null);
 
   const cartItems = useSelector((state) => state.cart.cartItems);
 
   useEffect(() => {
-    setProduct(null);
-    setImgLoaded(false);
+    let cancelled = false;
 
-    fetchProducts().then((res) => {
-      const found = res.find((item) => item.id === Number(id));
-      setProduct(found);
-    });
+    fetchProductByKey(id)
+      .then((found) => {
+        if (!cancelled) setLoadResult({ id, product: found, error: null });
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setLoadResult({
+            id,
+            product: null,
+            error: err?.message || "Product not found",
+          });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
+
+  const currentLoad = loadResult.id === id ? loadResult : null;
+  const product = currentLoad?.product;
+  const error = currentLoad?.error;
+
+  if (error) {
+    return (
+      <div className="pd-loading">
+        <span className="pd-loading-text">{error}</span>
+      </div>
+    );
+  }
 
   if (!product) {
     return (
@@ -247,7 +269,10 @@ export default function ProductDetails() {
     );
   }
 
-  const cartItem = cartItems.find((item) => item.id === product.id);
+  const targetKey = product.productKey || String(product.id);
+  const cartItem = cartItems.find(
+    (item) => (item.productKey || String(item.id)) === targetKey
+  );
   const qty = cartItem?.qty || 0;
 
   return (
@@ -276,10 +301,10 @@ export default function ProductDetails() {
             <img
               src={product.img}
               alt={product.name}
-              onLoad={() => setImgLoaded(true)}
+              onLoad={() => setImgLoadedFor(targetKey)}
               className="pd-image"
               style={{
-                opacity: imgLoaded ? 1 : 0,
+                opacity: imgLoadedFor === targetKey ? 1 : 0,
               }}
             />
 
@@ -343,7 +368,7 @@ export default function ProductDetails() {
               <button
                 className="pd-qty-btn"
                 onClick={() =>
-                  dispatch(removeFromCart(product.id))
+                  dispatch(removeFromCart(product.productKey || product.id))
                 }
               >
                 −
@@ -398,7 +423,7 @@ export default function ProductDetails() {
 
 // import { useParams, useNavigate } from "react-router-dom";
 // import { useEffect, useState, useRef, useCallback } from "react";
-// import { fetchProducts } from "../api/products";
+// import { fetchProductByKey } from "../api/products";
 
 // import { useDispatch, useSelector } from "react-redux";
 // import { addToCart, removeFromCart } from "../redux/cartSlice";

@@ -23,7 +23,7 @@ function About() {
         duration: 1.2,
         ease: "power4.out",
         scrollTrigger: {
-          trigger: "#about",
+          trigger: aboutRef.current,
           start: "top 75%",
         },
       });
@@ -35,7 +35,7 @@ function About() {
         duration: 1,
         ease: "power4.out",
         scrollTrigger: {
-          trigger: "#about",
+          trigger: aboutRef.current,
           start: "top 75%",
         },
       });
@@ -107,7 +107,7 @@ function About() {
         yPercent: -15,
         ease: "none",
         scrollTrigger: {
-          trigger: "#about",
+          trigger: aboutRef.current,
           start: "top bottom",
           end: "bottom top",
           scrub: true,

@@ -610,7 +610,7 @@
 //                 }}
 //               >
 //                 <button
-//                   onClick={() => dispatch(removeFromCart(item.id))}
+//                   onClick={() => dispatch(removeFromCart(itemKey))}
 //                   style={{
 //                     width: "45px",
 //                     height: "45px",
@@ -1136,6 +1136,10 @@ import {
   WhatsAppOutlined,
 } from "@ant-design/icons";
 
+function createInvoiceNumber() {
+  return `SLA-${Date.now().toString().slice(-8)}`;
+}
+
 export default function Cart() {
   const dispatch = useDispatch();
 
@@ -1170,76 +1174,173 @@ export default function Cart() {
 
   const grandTotal = subTotal + packingCharge + shippingCharge + gst;
 
-  const handleOrder = () => {
-    if (!customer.name || !customer.phone || !customer.address) {
-      alert("Please fill all delivery details");
-      return;
-    }
+//   const handleOrder = () => {
+//     if (!customer.name || !customer.phone || !customer.address) {
+//       alert("Please fill all delivery details");
+//       return;
+//     }
 
-    const message = encodeURIComponent(`
+//     const message = encodeURIComponent(`
 
-🛕 NEW ORDER REQUEST
+// 🛕 NEW ORDER REQUEST
 
-👤 Name:
-${customer.name}
+// 👤 Name:
+// ${customer.name}
 
-📞 Phone:
-${customer.phone}
+// 📞 Phone:
+// ${customer.phone}
 
-📍 Address:
-${customer.address}
-
-
-----------------------------
+// 📍 Address:
+// ${customer.address}
 
 
-${cartItems
-  .map(
-    (item) => `
-
-• ${item.name}
-
-Qty:
-${item.qty}
-
-Price:
-${item.price}
-
-`,
-  )
-  .join("")}
+// ----------------------------
 
 
-----------------------------
+// ${cartItems
+//   .map(
+//     (item) => `
+
+// • ${item.name}
+
+// Qty:
+// ${item.qty}
+
+// Price:
+// ${item.price}
+
+// `,
+//   )
+//   .join("")}
 
 
-Total Items:
-${totalItems}
+// ----------------------------
 
 
-Subtotal:
-₹${subTotal.toLocaleString("en-IN")}
+// Total Items:
+// ${totalItems}
 
 
-Packing:
-₹${packingCharge.toLocaleString("en-IN")}
+// Subtotal:
+// ₹${subTotal.toLocaleString("en-IN")}
 
 
-Shipping:
-₹${shippingCharge.toLocaleString("en-IN")}
+// Packing:
+// ₹${packingCharge.toLocaleString("en-IN")}
 
 
-GST:
-₹${gst.toLocaleString("en-IN")}
+// Shipping:
+// ₹${shippingCharge.toLocaleString("en-IN")}
 
 
-Grand Total:
-₹${grandTotal.toLocaleString("en-IN")}
+// GST:
+// ₹${gst.toLocaleString("en-IN")}
 
-`);
 
-    window.open(`https://wa.me/918690909918?text=${message}`, "_blank");
-  };
+// Grand Total:
+// ₹${grandTotal.toLocaleString("en-IN")}
+
+// `);
+
+//     window.open(`https://wa.me/918690909918?text=${message}`, "_blank");
+//   };
+
+
+const formatINR = (amount) =>
+  `₹${Number(amount || 0).toLocaleString("en-IN")}`;
+
+const getPrice = (price) => {
+  return (
+    Number(
+      String(price || 0)
+        .replace(/,/g, "")
+        .replace(/[^\d.]/g, "")
+    ) || 0
+  );
+};
+
+const handleOrder = () => {
+  if (!customer.name.trim() || !customer.phone.trim() || !customer.address.trim()) {
+    alert("Please fill all delivery details");
+    return;
+  }
+
+  if (!/^[6-9]\d{9}$/.test(customer.phone.trim())) {
+    alert("Please enter a valid 10-digit mobile number");
+    return;
+  }
+
+  if (cartItems.length === 0) {
+    alert("Your cart is empty");
+    return;
+  }
+
+  const invoiceNumber = createInvoiceNumber();
+
+  const productDetails = cartItems
+    .map((item, index) => {
+      const price = getPrice(item.price);
+      const qty = Number(item.qty) || 1;
+      const amount = price * qty;
+
+      return `
+${index + 1}. *${item.name}*
+   Qty: ${qty}
+   Unit Price: ${formatINR(price)}
+   Amount: ${formatINR(amount)}`;
+    })
+    .join("\n");
+
+  const message = `
+━━━━━━━━━━━━━━━━━━━━
+       *SLA MOORTI ART*
+       *ORDER INVOICE*
+━━━━━━━━━━━━━━━━━━━━
+
+*Invoice No:* ${invoiceNumber}
+*Date:* ${new Date().toLocaleDateString("en-IN")}
+
+━━━━━━━━━━━━━━━━━━━━
+       *CUSTOMER DETAILS*
+━━━━━━━━━━━━━━━━━━━━
+
+*Name:* ${customer.name}
+*Mobile:* ${customer.phone}
+*Address:* ${customer.address}
+
+━━━━━━━━━━━━━━━━━━━━
+       *ORDER DETAILS*
+━━━━━━━━━━━━━━━━━━━━
+${productDetails}
+
+━━━━━━━━━━━━━━━━━━━━
+       *PRICE SUMMARY*
+━━━━━━━━━━━━━━━━━━━━
+
+Total Items: ${totalItems}
+
+Subtotal: ${formatINR(subTotal)}
+Packing Charges: ${formatINR(packingCharge)}
+Shipping Charges: ${
+    shippingCharge === 0 ? "FREE" : formatINR(shippingCharge)
+  }
+GST (18%): ${formatINR(gst)}
+
+━━━━━━━━━━━━━━━━━━━━
+*GRAND TOTAL: ${formatINR(grandTotal)}*
+━━━━━━━━━━━━━━━━━━━━
+
+*Thank you for choosing SLA Moorti Art!*
+We appreciate your order.
+
+`;
+
+  const whatsappURL = `https://wa.me/918690909918?text=${encodeURIComponent(
+    message
+  )}`;
+
+  window.open(whatsappURL, "_blank");
+};
 
   return (
     <div className="cart-page">
@@ -1258,8 +1359,10 @@ Grand Total:
         </div>
       ) : (
         <>
-          {cartItems.map((item) => (
-            <div key={item.id} className="cart-item">
+          {cartItems.map((item) => {
+            const itemKey = item.productKey || item.id;
+            return (
+            <div key={itemKey} className="cart-item">
               <img
                 src={item.image || item.img}
                 alt={item.name}
@@ -1277,7 +1380,7 @@ Grand Total:
               <div className="qty-controls">
                 <button
                   className="qty-btn"
-                  onClick={() => dispatch(removeFromCart(item.id))}
+                  onClick={() => dispatch(removeFromCart(itemKey))}
                 >
                   -
                 </button>
@@ -1296,7 +1399,7 @@ Grand Total:
                 className="remove-btn"
                 onClick={() => {
                   for (let i = 0; i < item.qty; i++) {
-                    dispatch(removeFromCart(item.id));
+                    dispatch(removeFromCart(itemKey));
                   }
                 }}
               >
@@ -1304,7 +1407,8 @@ Grand Total:
                 Remove
               </button>
             </div>
-          ))}
+            );
+          })}
 
           {/* CUSTOMER DETAILS */}
           <div className="delivery-card">

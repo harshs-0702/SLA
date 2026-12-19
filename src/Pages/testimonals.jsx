@@ -146,7 +146,7 @@ export default function Testimonials() {
         duration: 1,
         ease: "power3.out",
         scrollTrigger: {
-          trigger: "#testimonials",
+          trigger: sectionRef.current,
           start: "top 80%",
         },
       });

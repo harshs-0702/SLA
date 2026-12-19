@@ -268,8 +268,6 @@ import { useGSAP } from "@gsap/react";
 gsap.registerPlugin(ScrollTrigger);
 
 /* ---------- utils ---------- */
-const pad = (n) => String(n).padStart(2, "0");
-
 const parsePrice = (price) => {
   if (typeof price !== "string") return NaN;
   const n = parseFloat(price.replace(/[^0-9.]/g, ""));
@@ -301,15 +299,15 @@ const IconX = (p) => (
 /* ---------- card ---------- */
 const PlateCard = memo(function PlateCard({
   item,
-  index,
   onNavigate,
   onSpotlight,
 }) {
   return (
     <article
       className="sg-plate"
+      data-product-key={item.productKey}
       onMouseMove={onSpotlight}
-      onClick={() => onNavigate(item.id)}
+      onClick={() => onNavigate(item.productKey || item.id)}
       tabIndex={0}
     >
       {/* <span className="sg-number">No. {pad(index + 1)}</span> */}
@@ -339,6 +337,7 @@ const PlateCard = memo(function PlateCard({
 export default function SculptureGallery() {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [category, setCategory] = useState("All");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -350,12 +349,28 @@ export default function SculptureGallery() {
 
   /* ---------- load data ---------- */
   useEffect(() => {
+    let cancelled = false;
     (async () => {
       setLoading(true);
-      const res = await fetchProducts();
-      setData(Array.isArray(res) ? res : []);
-      setLoading(false);
+      setError(null);
+      try {
+        const res = await fetchProducts();
+        const mainProducts = Array.isArray(res)
+          ? res.filter((p) => p.sourceCatalog === "main")
+          : [];
+        if (!cancelled) setData(mainProducts);
+      } catch (err) {
+        if (!cancelled) {
+          setError(err?.message || "Failed to load products");
+          setData([]);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   /* ---------- search debounce ---------- */
@@ -503,21 +518,26 @@ export default function SculptureGallery() {
 
         {/* grid */}
         <div className="sg-grid" ref={gridRef}>
-          {loading
-            ? Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="sg-plate">
-                  Loading...
-                </div>
-              ))
-            : visible.map((item, i) => (
-                <PlateCard
-                  key={item.id}
-                  item={item}
-                  index={i}
-                  onNavigate={goToProduct}
-                  onSpotlight={handleSpotlight}
-                />
-              ))}
+          {loading ? (
+            Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="sg-plate">
+                Loading...
+              </div>
+            ))
+          ) : error ? (
+            <div className="sg-plate">Unable to load products: {error}</div>
+          ) : visible.length === 0 ? (
+            <div className="sg-plate">No products available.</div>
+          ) : (
+            visible.map((item) => (
+              <PlateCard
+                key={item.productKey || item.id}
+                item={item}
+                onNavigate={goToProduct}
+                onSpotlight={handleSpotlight}
+              />
+            ))
+          )}
         </div>
       </div>
     </section>

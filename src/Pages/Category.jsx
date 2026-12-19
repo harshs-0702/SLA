@@ -1285,11 +1285,9 @@
 // }
 // `;
 
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { fetchCategoryProducts } from "../api/category";
-
-const CATEGORIES = ["all", "Timepieces", "Leather", "Objects"];
 
 const FALLBACK_IMG =
   "https://images.unsplash.com/photo-1524805444758-089113d48a6d?q=80&w=800&auto=format&fit=crop";
@@ -1304,14 +1302,6 @@ function resolveImage(p) {
     p.photo ||
     (Array.isArray(p.images) && p.images[0]) ||
     FALLBACK_IMG
-  );
-}
-
-function StarIcon({ filled }) {
-  return (
-    <svg viewBox="0 0 20 20" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.4" width="11" height="11">
-      <path d="M10 1.5l2.6 5.4 5.9.7-4.3 4.2 1 5.9L10 15l-5.2 2.7 1-5.9L1.5 7.6l5.9-.7L10 1.5z" />
-    </svg>
   );
 }
 
@@ -1363,7 +1353,7 @@ function ProductCard({ product, isWished, onToggleWish, onOpen, cardRef }) {
   const handleKeyDown = (e) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      onOpen(product.id);
+      onOpen(product.productKey || product.id);
     }
   };
 
@@ -1371,10 +1361,11 @@ function ProductCard({ product, isWished, onToggleWish, onOpen, cardRef }) {
     <article
       ref={cardRef}
       className="amc-card"
+      data-product-key={product.productKey}
       tabIndex={0}
       role="link"
       aria-label={`View ${product.name}`}
-      onClick={() => onOpen(product.id)}
+      onClick={() => onOpen(product.productKey || product.id)}
       onKeyDown={handleKeyDown}
     >
       <div className="amc-card-media">
@@ -1400,7 +1391,7 @@ function ProductCard({ product, isWished, onToggleWish, onOpen, cardRef }) {
           aria-label={isWished ? "Remove from wishlist" : "Add to wishlist"}
           onClick={(e) => {
             e.stopPropagation();
-            onToggleWish(product.id, e.currentTarget);
+            onToggleWish(product.productKey || product.id, e.currentTarget);
           }}
         >
           <HeartIcon filled={isWished} />
@@ -1427,7 +1418,7 @@ function ProductCard({ product, isWished, onToggleWish, onOpen, cardRef }) {
             className="amc-piece-btn"
             onClick={(e) => {
               e.stopPropagation();
-              onOpen(product.id);
+              onOpen(product.productKey || product.id);
             }}
           >
             View Piece
@@ -1465,7 +1456,6 @@ export default function CollectionPage() {
 
   const gsapRef = useRef(null);
   const scrollTriggerRef = useRef(null);
-  const librariesReadyRef = useRef(false);
 
   const heroTitleRef = useRef(null);
   const eyebrowRef = useRef(null);
@@ -1474,7 +1464,39 @@ export default function CollectionPage() {
   const countBadgeRef = useRef(null);
   const cardRefs = useRef(new Map());
 
-  const displayName = name ? name.replace(/-/g, " ") : "Meridian";
+  const displayName = name ? name.replace(/-/g, " ") : "All Collections";
+  const runHeroAnimation = useCallback(() => {
+    const gsap = gsapRef.current;
+    if (!gsap || !heroTitleRef.current) return;
+
+    const titleEl = heroTitleRef.current;
+    const text = titleEl.textContent;
+    titleEl.innerHTML = text
+      .split("")
+      .map((ch) => (ch === " " ? " " : `<span class="amc-char">${ch}</span>`))
+      .join("");
+
+    const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
+    tl.to(eyebrowRef.current, { opacity: 1, duration: 0.5 })
+      .to(
+        titleEl.querySelectorAll(".amc-char"),
+        { opacity: 1, y: 0, duration: 0.65, stagger: 0.028 },
+        "-=0.15"
+      )
+      .to(heroDescRef.current, { opacity: 1, duration: 0.6 }, "-=0.35")
+      .fromTo(
+        heroDividerRef.current,
+        { scaleX: 0, opacity: 0 },
+        { scaleX: 1, opacity: 1, duration: 0.5 },
+        "-=0.3"
+      )
+      .fromTo(
+        countBadgeRef.current,
+        { y: 10, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.5 },
+        "-=0.25"
+      );
+  }, []);
 
   // --- Real API fetch: products for this category/collection ---
   useEffect(() => {
@@ -1486,7 +1508,6 @@ export default function CollectionPage() {
       try {
         const data = await fetchCategoryProducts(name);
         const list = Array.isArray(data) ? data : [];
-        console.log("API response sample:", list[0]); // check exact image field name yahan se
         const normalized = list.map((p) => ({ ...p, img: resolveImage(p) }));
         if (!cancelled) setRawProducts(normalized);
       } catch (err) {
@@ -1533,11 +1554,9 @@ export default function CollectionPage() {
         gsapRef.current = window.gsap;
         scrollTriggerRef.current = window.ScrollTrigger;
         gsapRef.current.registerPlugin(scrollTriggerRef.current);
-        librariesReadyRef.current = true;
-
         runHeroAnimation();
-      } catch (err) {
-        // CDN blocked/offline — silently skip animation, cards still render normally
+      } catch {
+        return;
       }
     }
 
@@ -1549,41 +1568,7 @@ export default function CollectionPage() {
         scrollTriggerRef.current.getAll().forEach((st) => st.kill());
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  function runHeroAnimation() {
-    const gsap = gsapRef.current;
-    if (!gsap || !heroTitleRef.current) return;
-
-    const titleEl = heroTitleRef.current;
-    const text = titleEl.textContent;
-    titleEl.innerHTML = text
-      .split("")
-      .map((ch) => (ch === " " ? " " : `<span class="amc-char">${ch}</span>`))
-      .join("");
-
-    const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
-    tl.to(eyebrowRef.current, { opacity: 1, duration: 0.5 })
-      .to(
-        titleEl.querySelectorAll(".amc-char"),
-        { opacity: 1, y: 0, duration: 0.65, stagger: 0.028 },
-        "-=0.15"
-      )
-      .to(heroDescRef.current, { opacity: 1, duration: 0.6 }, "-=0.35")
-      .fromTo(
-        heroDividerRef.current,
-        { scaleX: 0, opacity: 0 },
-        { scaleX: 1, opacity: 1, duration: 0.5 },
-        "-=0.3"
-      )
-      .fromTo(
-        countBadgeRef.current,
-        { y: 10, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.5 },
-        "-=0.25"
-      );
-  }
+  }, [runHeroAnimation]);
 
   const filtered = useMemo(() => {
     let list = rawProducts.filter((p) => {
@@ -1609,11 +1594,16 @@ export default function CollectionPage() {
     return list;
   }, [rawProducts, search, category, sort]);
 
+  const categories = useMemo(
+    () => ["all", ...new Set(rawProducts.map((product) => product.category).filter(Boolean))],
+    [rawProducts]
+  );
+
   useEffect(() => {
     if (loading) return;
 
     const cards = filtered
-      .map((p) => cardRefs.current.get(p.id))
+      .map((p) => cardRefs.current.get(p.productKey || p.id))
       .filter(Boolean);
 
     if (cards.length === 0) return;
@@ -1657,7 +1647,6 @@ export default function CollectionPage() {
         },
       });
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtered, loading]);
 
   function handleToggleWish(id, targetEl) {
@@ -1678,9 +1667,9 @@ export default function CollectionPage() {
     }
   }
 
-  function handleOpen(id) {
-    const p = rawProducts.find((x) => x.id === id);
-    if (p) navigate(`/product/${name}/${id}`);
+  function handleOpen(key) {
+    const p = rawProducts.find((x) => (x.productKey || x.id) === key);
+    if (p) navigate(`/product/${name}/${p.productKey || p.id}`);
   }
 
   function handleResetFilters() {
@@ -1757,7 +1746,7 @@ export default function CollectionPage() {
               />
             </div>
             <div className="amc-chips" role="group" aria-label="Filter by category">
-              {CATEGORIES.map((cat) => (
+              {categories.map((cat) => (
                 <button
                   key={cat}
                   type="button"
@@ -1817,16 +1806,19 @@ export default function CollectionPage() {
             </div>
           ) : (
             <div className="amc-grid">
-              {filtered.map((p) => (
-                <ProductCard
-                  key={p.id}
-                  product={p}
-                  isWished={wishlist.has(p.id)}
-                  onToggleWish={handleToggleWish}
-                  onOpen={handleOpen}
-                  cardRef={setCardRef(p.id)}
-                />
-              ))}
+              {filtered.map((p) => {
+                const pKey = p.productKey || p.id;
+                return (
+                  <ProductCard
+                    key={pKey}
+                    product={p}
+                    isWished={wishlist.has(pKey)}
+                    onToggleWish={handleToggleWish}
+                    onOpen={handleOpen}
+                    cardRef={setCardRef(pKey)}
+                  />
+                );
+              })}
             </div>
           )}
         </section>

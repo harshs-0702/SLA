@@ -1,189 +1,111 @@
-// import { createSlice } from "@reduxjs/toolkit";
-
-// const initialState = {
-//   cartItems: [],
-// };
-
-// const cartSlice = createSlice({
-//   name: "cart",
-//   initialState,
-
-//   reducers: {
-//     addToCart: (state, action) => {
-//       const exist = state.cartItems.find(
-//         (item) => item.id === action.payload.id
-//       );
-
-//       if (exist) {
-//         exist.qty += 1;
-//       } else {
-//         state.cartItems.push({
-//           ...action.payload,
-//           qty: 1,
-//         });
-//       }
-//     },
-
-//     removeFromCart: (state, action) => {
-//       const exist = state.cartItems.find(
-//         (item) => item.id === action.payload
-//       );
-
-//       if (!exist) return;
-
-//       if (exist.qty === 1) {
-//         state.cartItems = state.cartItems.filter(
-//           (item) => item.id !== action.payload
-//         );
-//       } else {
-//         exist.qty -= 1;
-//       }
-//     },
-
-//     clearCart: (state) => {
-//       state.cartItems = [];
-//     },
-//   },
-// });
-
-// export const {
-//   addToCart,
-//   removeFromCart,
-//   clearCart,
-// } = cartSlice.actions;
-
-// export default cartSlice.reducer;
-
-
 import { createSlice } from "@reduxjs/toolkit";
 
+function getCartKey(item) {
+  if (!item || typeof item !== "object") return "";
+  if (item.productKey !== undefined && item.productKey !== null && item.productKey !== "") {
+    return String(item.productKey);
+  }
+  if (item.sourceCatalog && item.id !== undefined && item.id !== null) {
+    return `${item.sourceCatalog}-${item.id}`;
+  }
+  if (item.id !== undefined && item.id !== null) {
+    return String(item.id);
+  }
+  return "";
+}
 
-const savedCart = JSON.parse(
-  localStorage.getItem("cartItems")
-) || [];
-
+function loadSavedCart() {
+  try {
+    const raw = localStorage.getItem("cartItems");
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed)
+      ? parsed
+          .filter((item) => item && typeof item === "object")
+          .map((item) => ({
+            ...item,
+            productKey: getCartKey(item),
+          }))
+      : [];
+  } catch (error) {
+    console.error("Failed to load cart from localStorage:", error);
+    return [];
+  }
+}
 
 const initialState = {
-  cartItems: savedCart,
+  cartItems: loadSavedCart(),
 };
-
 
 const saveCart = (items) => {
-  localStorage.setItem(
-    "cartItems",
-    JSON.stringify(items)
-  );
+  try {
+    localStorage.setItem("cartItems", JSON.stringify(items));
+  } catch (error) {
+    console.error("Failed to save cart to localStorage:", error);
+  }
 };
 
-
 const cartSlice = createSlice({
-
   name: "cart",
-
   initialState,
-
-
-  reducers:{
-
-
-    addToCart:(state,action)=>{
-
+  reducers: {
+    addToCart: (state, action) => {
       const product = action.payload;
+      const key = getCartKey(product);
+      if (!key) return;
 
+      const existing = state.cartItems.find((item) => getCartKey(item) === key);
 
-      const existing =
-        state.cartItems.find(
-          item => item.id === product.id
-        );
-
-
-      if(existing){
-
+      if (existing) {
         existing.qty += 1;
-
-      }
-      else{
-
+      } else {
         state.cartItems.push({
-
-          id:product.id,
-
-          name:product.name,
-
-          image:
-          product.image || product.img,
-
-          price:product.price,
-
-          qty:1
-
+          productKey: key,
+          id: product.id,
+          sourceCatalog: product.sourceCatalog || "",
+          name: product.name,
+          image: product.image || product.img || "",
+          price: product.price,
+          qty: 1,
         });
-
       }
 
-
       saveCart(state.cartItems);
-
     },
 
+    removeFromCart: (state, action) => {
+      const payload = action.payload;
+      const targetKey =
+        payload && typeof payload === "object"
+          ? getCartKey(payload)
+          : String(payload ?? "");
+      if (!targetKey) return;
 
+      const item = state.cartItems.find((i) => getCartKey(i) === targetKey);
 
-    removeFromCart:(state,action)=>{
-
-
-      const item =
-      state.cartItems.find(
-        item=>item.id===action.payload
-      );
-
-
-      if(item){
-
-        if(item.qty>1){
-
-          item.qty -=1;
-
-        }
-        else{
-
-          state.cartItems =
-          state.cartItems.filter(
-            item=>item.id!==action.payload
+      if (item) {
+        if (item.qty > 1) {
+          item.qty -= 1;
+        } else {
+          state.cartItems = state.cartItems.filter(
+            (i) => getCartKey(i) !== targetKey
           );
-
         }
-
       }
 
-
       saveCart(state.cartItems);
-
-
     },
 
-
-
-    clearCart:(state)=>{
-
-      state.cartItems=[];
-
-      localStorage.removeItem("cartItems");
-
-    }
-
-
-  }
-
+    clearCart: (state) => {
+      state.cartItems = [];
+      try {
+        localStorage.removeItem("cartItems");
+      } catch (error) {
+        console.error("Failed to clear cart from localStorage:", error);
+      }
+    },
+  },
 });
 
-
-export const {
-addToCart,
-removeFromCart,
-clearCart
-
-}=cartSlice.actions;
-
-
+export const { addToCart, removeFromCart, clearCart } = cartSlice.actions;
 
 export default cartSlice.reducer;

@@ -110,7 +110,7 @@
 
 import { useParams, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { fetchCategoryProducts } from "../api/category";
+import { fetchProductByKey } from "../api/products";
 import { useDispatch, useSelector } from "react-redux";
 import { addToCart, removeFromCart } from "../redux/cartSlice";
 import "../Styles/ProductDetails.css";
@@ -120,76 +120,48 @@ export default function ProductPage() {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
-  const [product, setProduct] = useState(null);
-  const [imgLoaded, setImgLoaded] = useState(false);
+  const [loadResult, setLoadResult] = useState({
+    id: null,
+    product: null,
+    error: null,
+  });
+  const [imgLoadedFor, setImgLoadedFor] = useState(null);
 
   const cartItems = useSelector((state) => state.cart.cartItems);
 
   useEffect(() => {
-    setProduct(null);
-    setImgLoaded(false);
+    let cancelled = false;
 
-    // fetchProducts()
-    //   .then((res) => {
-    //     console.log("RAW RESPONSE:", res);
+    fetchProductByKey(id)
+      .then((found) => {
+        if (!cancelled) setLoadResult({ id, product: found, error: null });
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setLoadResult({
+            id,
+            product: null,
+            error: err?.message || "Product not found",
+          });
+        }
+      });
 
-    //     // ✅ UNIVERSAL SAFE ARRAY EXTRACTOR
-    //     const list =
-    //       Array.isArray(res)
-    //         ? res
-    //         : Array.isArray(res?.data)
-    //         ? res.data
-    //         : Array.isArray(res?.data?.products)
-    //         ? res.data.products
-    //         : Array.isArray(res?.products)
-    //         ? res.products
-    //         : Array.isArray(res?.data?.items)
-    //         ? res.data.items
-    //         : [];
-
-    //     console.log("EXTRACTED LIST:", list);
-    //     console.log("IS ARRAY:", Array.isArray(list));
-
-    //     // ✅ SAFE FIND
-    //     const found =
-    //       Array.isArray(list)
-    //         ? list.find(
-    //             (item) => String(item.id) === String(id)
-    //           )
-    //         : null;
-
-    //     console.log("FOUND PRODUCT:", found);
-
-    //     setProduct(found || null);
-    //   })
-    //   .catch((err) => {
-    //     console.error("Fetch error:", err);
-    //     setProduct(null);
-    //   });
-
-    fetchCategoryProducts()
-  .then((res) => {
-    console.log("RAW RESPONSE:", res);
-
-    // ✅ OBJECT → ARRAY FLATTEN FIX
-    const list = Object.values(res).flat();
-
-    console.log("FLATTENED LIST:", list);
-    console.log("IS ARRAY:", Array.isArray(list));
-
-    const found = list.find(
-      (item) => String(item.id) === String(id)
-    );
-
-    console.log("FOUND PRODUCT:", found);
-
-    setProduct(found || null);
-  })
-  .catch((err) => {
-    console.error("Fetch error:", err);
-    setProduct(null);
-  });
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
+
+  const currentLoad = loadResult.id === id ? loadResult : null;
+  const product = currentLoad?.product;
+  const error = currentLoad?.error;
+
+  if (error) {
+    return (
+      <div className="pd-loading">
+        <span className="pd-loading-text">{error}</span>
+      </div>
+    );
+  }
 
   if (!product) {
     return (
@@ -199,8 +171,9 @@ export default function ProductPage() {
     );
   }
 
+  const targetKey = product.productKey || String(product.id);
   const cartItem = cartItems.find(
-    (item) => item.id === product.id
+    (item) => (item.productKey || String(item.id)) === targetKey
   );
 
   const qty = cartItem?.qty || 0;
@@ -226,9 +199,9 @@ export default function ProductPage() {
               src={product.image || product.img}
               alt={product.name}
               className="pd-image"
-              onLoad={() => setImgLoaded(true)}
+              onLoad={() => setImgLoadedFor(targetKey)}
               style={{
-                opacity: imgLoaded ? 1 : 0,
+                opacity: imgLoadedFor === targetKey ? 1 : 0,
                 transition: "0.3s ease",
               }}
             />
@@ -284,7 +257,7 @@ export default function ProductPage() {
               <button
                 className="pd-qty-btn"
                 onClick={() =>
-                  dispatch(removeFromCart(product.id))
+                  dispatch(removeFromCart(product.productKey || product.id))
                 }
               >
                 −

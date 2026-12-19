@@ -1,127 +1,43 @@
-export const categories = {
-  "Ganesh Moorti": [
-    {
-      id: 1,
-      name: "Ganesh Moorti",
-      desc: "Makrana Marble • 2ft – 4ft",
-      price: "₹15,000",
-      image: "/assets/images/mahadev.png",
-    },
-    {
-      id: 2,
-      name: "Ganesh Moorti",    
-      desc: "Makrana Marble • 2ft – 4ft",
-      price: "₹15,000",
-      image: "/assets/images/img1.png",
-    },
-    {
-      id: 10,
-      name: "Ganesh Moorti",    
-      desc: "Makrana Marble • 2ft – 4ft",
-      price: "₹15,000",
-      image: "/assets/images/img1.png",
-    },
-    {
-      id: 11,
-      name: "Ganesh Moorti",    
-      desc: "Makrana Marble • 2ft – 4ft",
-      price: "₹15,000",
-      image: "/assets/images/img1.png",
-    },
-    {
-      id: 12,
-      name: "Ganesh Moorti",    
-      desc: "Makrana Marble • 2ft – 4ft",
-      price: "₹15,000",
-      image: "/assets/images/img1.png",
-    },
-  ],
-  "Krishna Statue": [
-    {
-      id: 3,
-      name: "Krishna Statue",
-      desc: "White Marble • Custom Sizes",
-      price: "₹20,000",
-      image: "/assets/images/devi.png",
-    },
-    { 
-      id: 4,  
-    name: "Krishna Statue",
-      desc: "White Marble • Custom Sizes",
-      price: "₹20,000",
-      image: "/assets/images/devi.png",
-    },
-  ],
-  "Radha Krishna": [
-    {
-      id: 5,    
-  name: "Radha Krishna",
-      desc: "Handcrafted • Fine Finish",
-      price: "₹25,000",
-      image: "/assets/images/img3.jpg",
-    },
-    {
-      id: 6,  
-    name: "Radha Krishna",
-      desc: "Handcrafted • Fine Finish",
-      price: "₹25,000",
-      image: "/assets/images/img3.jpg",
-    },
-  ],
-  "Shiva Statues": [
-    {
-      id: 7,
-      name: "Shiv Parivar",
-      desc: "Wall Art • Custom Design",
-      price: "₹30,000",
-      image: "/assets/images/mahadev.png",
-    },
-  ],
-  "Hanuman Ji": [
-    {
-      id: 8,
-      name: "Hanuman Ji",
-      desc: "Temple Work • 3ft+",
-      price: "₹18,000",
-      image: "/assets/images/Hanuman ji.webp",
-    },
-  ],
-  "Buddha Statue": [  
-  {
-      id: 9,
-      name: "Buddha Statue",  
-      desc: "Decor Art • Smooth Finish",
-      price: "₹12,000",
-      image: "/assets/images/img6.png",
-    },
-  ],
-};
+const API_BASE_URL = "http://localhost:5056/api";
 
+export async function fetchCategoryProducts(categoryName) {
+  const hasSpecificCategory =
+    typeof categoryName === "string" &&
+    categoryName.trim() !== "" &&
+    categoryName.trim().toLowerCase() !== "all";
 
-// export const fetchProducts = () => {
-//   return new Promise((resolve) => {
-//     setTimeout(() => {
-//       resolve(categories);
-//     }, 0); // simulate delay
-//   });
-// };
+  const url = hasSpecificCategory
+    ? `${API_BASE_URL}/products?category=${encodeURIComponent(categoryName.trim())}`
+    : `${API_BASE_URL}/products`;
+  const method = "GET";
 
+  try {
+    const response = await fetch(url, { method });
+    const data = await response.json().catch(() => ({}));
 
-export const fetchCategoryProducts = (categoryName) => {
-  return new Promise((resolve, reject) => {
-    setTimeout(() => {
-      if (!categoryName || categoryName === "all") {
-        resolve(Object.values(categories).flat());
-        return;
-      }
+    const allProducts = Array.isArray(data?.products) ? data.products : [];
+    const products = hasSpecificCategory
+      ? allProducts
+      : allProducts.filter((p) => p.sourceCatalog === "category");
 
-      const products = categories[categoryName];
+    console.log("[API]", {
+      method,
+      url,
+      status: response.status,
+      summary: {
+        success: Boolean(data?.success),
+        count: products.length,
+        category: hasSpecificCategory ? categoryName.trim() : "all",
+      },
+    });
 
-      if (products) {
-        resolve(products);
-      } else {
-        reject(new Error("Category not found"));
-      }
-    }, 0);
-  });
-};
+    if (!response.ok || data.success !== true) {
+      throw new Error(data?.message || `Failed to fetch category products (${response.status})`);
+    }
+
+    return products;
+  } catch (err) {
+    console.error("[API Error]", { method, url, message: err.message });
+    throw err;
+  }
+}

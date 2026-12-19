@@ -587,7 +587,7 @@ export default function Contact() {
     try {
       setLoading(true);
 
-      const response = await fetch("http://localhost:5000/api/contact", {
+      const response = await fetch("http://localhost:5055/api/contact", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -595,13 +595,22 @@ export default function Contact() {
         body: JSON.stringify(form),
       });
 
-      const data = await response.json();
+      const responseText = await response.text();
+      let data;
 
-      if (!response.ok) {
-        throw new Error(data.message || "Failed to send inquiry");
+      try {
+        data = responseText ? JSON.parse(responseText) : {};
+      } catch {
+        data = { message: responseText };
       }
 
-      alert(data.message || "Message sent successfully!");
+      if (!response.ok || data.success !== true) {
+        throw new Error(
+          data.message || response.statusText || "Failed to send inquiry",
+        );
+      }
+
+      alert(data.message || "Inquiry submitted successfully");
 
       setForm({
         name: "",
@@ -626,7 +635,7 @@ export default function Contact() {
           duration: 1,
           ease: "power3.out",
           scrollTrigger: {
-            trigger: "#contact",
+            trigger: contactRef.current,
             start: "top 75%",
           },
         });
@@ -637,7 +646,7 @@ export default function Contact() {
           duration: 1,
           ease: "power3.out",
           scrollTrigger: {
-            trigger: "#contact",
+            trigger: contactRef.current,
             start: "top 75%",
           },
         });
