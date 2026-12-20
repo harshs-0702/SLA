@@ -1,4 +1,5 @@
-const API_BASE_URL = "http://localhost:5056/api";
+// const API_BASE_URL = "http://localhost:5056/api";
+const API_BASE_URL = "https://sugarilalart.netlify.app/api";
 
 export async function fetchProducts() {
   const url = `${API_BASE_URL}/products`;
