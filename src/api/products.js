@@ -1,5 +1,4 @@
-// const API_BASE_URL = "http://localhost:5056/api";
-const API_BASE_URL = "https://sugarilalart.netlify.app/api";
+import { API_BASE_URL } from "./config";
 
 export async function fetchProducts() {
   const url = `${API_BASE_URL}/products`;
@@ -24,9 +23,9 @@ export async function fetchProducts() {
     }
 
     return Array.isArray(data.products) ? data.products : [];
-  } catch (err) {
-    console.error("[API Error]", { method, url, message: err.message });
-    throw err;
+  } catch (error) {
+    console.error("[API Error]", { method, url, message: "Request failed" });
+    throw error;
   }
 }
 
@@ -44,7 +43,7 @@ export async function fetchProductByKey(productKey) {
       status: response.status,
       summary: {
         success: Boolean(data?.success),
-        productKey: data?.product?.productKey || productKey,
+        count: data?.product ? 1 : 0,
       },
     });
 
@@ -53,8 +52,8 @@ export async function fetchProductByKey(productKey) {
     }
 
     return data.product;
-  } catch (err) {
-    console.error("[API Error]", { method, url, message: err.message });
-    throw err;
+  } catch (error) {
+    console.error("[API Error]", { method, url, message: "Request failed" });
+    throw error;
   }
 }

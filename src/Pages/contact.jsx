@@ -1,3 +1,5 @@
+import { API_BASE_URL } from "../api/config";
+
 // export default function Contact() {
 //   return (
 //     <div>
@@ -354,7 +356,7 @@
 //     setLoading(true);
 
 //     try {
-//       const res = await fetch("http://localhost:5000/api/contact", {
+//       const res = await fetch(`${import.meta.env.VITE_API_URL}/api/contact`, {
 //         method: "POST",
 //         headers: {
 //           "Content-Type": "application/json",
@@ -583,17 +585,21 @@ export default function Contact() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const url = `${API_BASE_URL}/contact`;
+    const method = "POST";
 
     try {
       setLoading(true);
 
-      const response = await fetch("http://localhost:5055/api/contact", {
-        method: "POST",
+      const response = await fetch(url, {
+        method,
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(form),
       });
+
+      console.info("[API]", { method, url, status: response.status });
 
       const responseText = await response.text();
       let data;
@@ -619,7 +625,7 @@ export default function Contact() {
         message: "",
       });
     } catch (error) {
-      console.error("Contact Form Error:", error);
+      console.error("[API Error]", { method, url, message: "Request failed" });
       alert(error.message || "Something went wrong");
     } finally {
       setLoading(false);

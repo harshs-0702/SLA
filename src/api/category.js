@@ -1,4 +1,4 @@
-const API_BASE_URL = "http://localhost:5056/api";
+import { API_BASE_URL } from "./config";
 
 export async function fetchCategoryProducts(categoryName) {
   const hasSpecificCategory =
@@ -36,8 +36,8 @@ export async function fetchCategoryProducts(categoryName) {
     }
 
     return products;
-  } catch (err) {
-    console.error("[API Error]", { method, url, message: err.message });
-    throw err;
+  } catch (error) {
+    console.error("[API Error]", { method, url, message: "Request failed" });
+    throw error;
   }
 }
