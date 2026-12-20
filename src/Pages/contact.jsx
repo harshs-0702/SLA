@@ -586,10 +586,16 @@ export default function Contact() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const url = `${API_BASE_URL}/contact`;
+    const endpoint = "/api/contact";
     const method = "POST";
+    const startTime = Date.now();
+    const controller = new AbortController();
+    let timeoutId;
+    let status = null;
 
     try {
       setLoading(true);
+      timeoutId = setTimeout(() => controller.abort(), 25000);
 
       const response = await fetch(url, {
         method,
@@ -597,22 +603,33 @@ export default function Contact() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(form),
+        signal: controller.signal,
       });
 
-      console.info("[API]", { method, url, status: response.status });
+      status = response.status;
 
       const responseText = await response.text();
       let data;
 
       try {
-        data = responseText ? JSON.parse(responseText) : {};
+        const parsed = responseText ? JSON.parse(responseText) : {};
+        data = parsed && typeof parsed === "object" ? parsed : {};
       } catch {
-        data = { message: responseText };
+        data = {};
       }
+
+      console.info("[API]", {
+        method,
+        endpoint,
+        status,
+        durationMs: Date.now() - startTime,
+      });
 
       if (!response.ok || data.success !== true) {
         throw new Error(
-          data.message || response.statusText || "Failed to send inquiry",
+          data.message ||
+            response.statusText ||
+            `Unable to submit inquiry (HTTP ${response.status})`,
         );
       }
 
@@ -625,9 +642,29 @@ export default function Contact() {
         message: "",
       });
     } catch (error) {
-      console.error("[API Error]", { method, url, message: "Request failed" });
-      alert(error.message || "Something went wrong");
+      const isTimeout = controller.signal.aborted;
+      console.error("[API Error]", {
+        method,
+        endpoint,
+        status,
+        durationMs: Date.now() - startTime,
+        errorType: isTimeout
+          ? "TimeoutError"
+          : error instanceof TypeError
+            ? "NetworkError"
+            : "RequestError",
+        message: isTimeout ? "Request timed out" : "Request failed",
+      });
+
+      if (isTimeout) {
+        alert(
+          "The request timed out. Your inquiry may already have been received. Please contact us to confirm before submitting again.",
+        );
+      } else {
+        alert(error instanceof Error ? error.message : "Something went wrong");
+      }
     } finally {
+      clearTimeout(timeoutId);
       setLoading(false);
     }
   };
